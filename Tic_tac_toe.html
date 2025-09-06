@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1, #f093fb, #ff8a80, #87cefa); margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        h1 { color: #fff; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); animation: glow 2s infinite alternate; }
+        @keyframes glow { from { text-shadow: 2px 2px 4px rgba(0,0,0,0.5); } to { text-shadow: 4px 4px 8px rgba(255,255,255,0.8); } }
+        #board { display: grid; grid-template-columns: repeat(3, 100px); grid-gap: 10px; margin: 20px 0; }
+        .cell { width: 100px; height: 100px; background: radial-gradient(circle, #f7b733, #fc4a1a); border-radius: 10px; display: flex; justify-content: center; align-items: center; font-size: 48px; color: #fff; cursor: pointer; transition: all 0.3s; position: relative; }
+        .cell:hover { background: radial-gradient(circle, #fcde3e, #c70039); transform: scale(1.1) rotate(5deg); box-shadow: 0 0 20px rgba(255,255,0,0.7); }
+        .cell.x { color: #e91e63; }
+        .cell.o { color: #2196f3; }
+        .cell.winning { animation: flash 1s infinite; }
+        @keyframes flash { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.7; transform: scale(1.05); } }
+        button { margin: 5px; padding: 10px 20px; background: #ff5722; color: #fff; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: all 0.3s; }
+        button:hover { background: #e64a19; transform: translateY(-2px); }
+        #status { color: #fff; font-size: 18px; margin: 20px; }
+        #scores { display: flex; gap: 20px; color: #fff; font-size: 16px; }
+        input { padding: 5px; margin: 10px; border-radius: 5px; border: none; }
+        .hidden { display: none; }
+        .confetti { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; }
+        @keyframes fall { 0% { transform: translateY(-100%); opacity: 1; } 100% { transform: translateY(100vh); opacity: 0; } }
+    </style>
+</head>
+<body>
+    <h1>Tic-Tac-Toe</h1>
+    <div id="scores">X Wins: <span id="xScore">0</span> | O Wins: <span id="oScore">0</span></div>
+    <div id="status">Enter players' names and choose mode!</div>
+    <input id="playerX" placeholder="Player X name" value="Player X">
+    <input id="playerO" placeholder="Player O name" value="AI or Player O">
+    <button onclick="setMode('human')">Human vs Human</button>
+    <button onclick="setMode('ai')">Human vs AI</button>
+    <button onclick="resetGame()">Reset</button>
+    <div id="board">
+        <div class="cell" id="c0"></div><div class="cell" id="c1"></div><div class="cell" id="c2"></div>
+        <div class="cell" id="c3"></div><div class="cell" id="c4"></div><div class="cell" id="c5"></div>
+        <div class="cell" id="c6"></div><div class="cell" id="c7"></div><div class="cell" id="c8"></div>
+    </div>
+    <div id="confetti" class="confetti hidden"></div>
+    <script>
+        let board = Array(9).fill(null);
+        let currentPlayer = 'X';
+        let mode = null;
+        let gameActive = false;
+        let xScore = 0, oScore = 0;
+        const cells = document.querySelectorAll('.cell');
+
+        function setMode(m) {
+            mode = m; gameActive = true; currentPlayer = 'X'; board.fill(null);
+            cells.forEach(cell => { cell.textContent = ''; cell.classList.remove('x', 'o', 'winning'); });
+            updateStatus();
+        }
+
+        function updateStatus() {
+            const pX = document.getElementById('playerX').value || 'Player X';
+            const pO = document.getElementById('playerO').value || (mode === 'ai' ? 'AI' : 'Player O');
+            document.getElementById('status').textContent = gameActive ? `${currentPlayer === 'X' ? pX : pO}'s turn` : 'Game Over';
+            document.getElementById('xScore').textContent = xScore;
+            document.getElementById('oScore').textContent = oScore;
+        }
+
+        cells.forEach((cell, index) => {
+            cell.addEventListener('click', () => {
+                if (!gameActive || board[index] || mode === null) return;
+                board[index] = currentPlayer;
+                cell.textContent = currentPlayer;
+                cell.classList.add(currentPlayer.toLowerCase());
+                const winPattern = checkWin();
+                if (winPattern) {
+                    winPattern.forEach(i => cells[i].classList.add('winning'));
+                    if (currentPlayer === 'X') xScore++; else oScore++;
+                    updateStatus();
+                    showConfetti();
+                    return;
+                }
+                currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+                if (mode === 'ai' && currentPlayer === 'O') setTimeout(aiMove, 600);
+                updateStatus();
+            });
+        });
+
+        function checkWin() {
+            const winPatterns = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            for (let p of winPatterns) {
+                if (board[p[0]] && board[p[0]] === board[p[1]] && board[p[1]] === board[p[2]]) {
+                    return p;
+                }
+            }
+            if (!board.includes(null)) {
+                document.getElementById('status').textContent = 'Draw!';
+                gameActive = false;
+            }
+            return null;
+        }
+
+        function aiMove() {
+            let empty = board.map((val, idx) => val === null ? idx : null).filter(v => v !== null);
+            if (empty.length === 0) return;
+            let move = empty[Math.floor(Math.random() * empty.length)];
+            board[move] = 'O';
+            cells[move].textContent = 'O';
+            cells[move].classList.add('o');
+            const winPattern = checkWin();
+            if (winPattern) {
+                winPattern.forEach(i => cells[i].classList.add('winning'));
+                oScore++;
+                updateStatus();
+                showConfetti();
+                return;
+            }
+            currentPlayer = 'X';
+            updateStatus();
+        }
+
+        function showConfetti() {
+            const conf = document.getElementById('confetti');
+            conf.classList.remove('hidden');
+            for (let i = 0; i < 50; i++) {
+                const piece = document.createElement('div');
+                piece.style.position = 'absolute';
+                piece.style.width = '10px';
+                piece.style.height = '10px';
+                piece.style.background = ['#ff5722', '#4ecdc4', '#45b7d1'][Math.floor(Math.random() * 3)];
+                piece.style.top = '0';
+                piece.style.left = Math.random() * 100 + '%';
+                piece.style.animation = `fall 3s linear ${Math.random() * 2}s`;
+                conf.appendChild(piece);
+                setTimeout(() => piece.remove(), 5000);
+            }
+            setTimeout(() => conf.classList.add('hidden'), 5000);
+        }
+
+        function resetGame() {
+            setMode(mode === null ? null : mode);
+            xScore = 0; oScore = 0;
+            updateStatus();
+        }
+    </script>
+</body>
+</html>
+</content>
+</create_file>
